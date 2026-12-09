@@ -34,9 +34,17 @@ function [file_names, vid_date, storm_output] = get_sorted_videos(working_dir)
 
             % Use full path for safety
             full_path = fullfile(working_dir, name);
-            vid_info = dir(full_path);
 
-            vid_date(count) = datetime(vid_info.date);
+            % Creation time, not modified time: while IRBIS records a file its
+            % modified time stays at creation, and IRBIS opens the next file ~2 s
+            % before closing the previous one, so modified times sort out of order
+            file_path = java.nio.file.Paths.get(full_path, javaArray('java.lang.String', 0));
+            created = java.nio.file.Files.getAttribute(file_path, 'creationTime', ...
+                javaArray('java.nio.file.LinkOption', 0));
+            created = datetime(created.toMillis(), 'ConvertFrom', 'epochtime', ...
+                'TicksPerSecond', 1000, 'TimeZone', 'local');
+            created.TimeZone = ''; % local clock time, like dir() dates
+            vid_date(count) = created;
         end
     end
 

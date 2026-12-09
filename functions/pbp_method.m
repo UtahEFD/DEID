@@ -15,7 +15,7 @@ h_rectArea = {}; % circumscribed rectangle area
 deltaTemp_range = []; % difference between max and min values of hydrometeor deltaTemp
 deltaTemp_residue_flags = []; % flags for when deltaTemp does not change
 hArea_range = []; % difference between max and min values of hydrometeor area
-hArea_residue_flags = []; % flags for when area does not change 
+hArea_residue_flags = []; % flags for when area does not change
 
 h_max_area = {}; % hydrometeor maximum area
 h_delta_time = {}; % hydrometeor time to melt and evaporate
@@ -23,41 +23,41 @@ h_delta_temp_max = {}; % hydrometeor centroid's max intensity
 h_delta_temp_mean = {}; % hydrometeor centroid's mean intensity
 h_mass_pbp = {}; % hydrometeor calculated mass
 
-% loop over all Hydrometeors for each frame: 
+% loop over all Hydrometeors for each frame:
 
 for h_ii = 1:max_h_obs
-    h_appear_evap_bool = diff(area_fbf(h_ii, :) > 0); % creates an array 
+    h_appear_evap_bool = diff(area_fbf(h_ii, :) > 0); % creates an array
     % of indices that are booleans. +1 is when snowflake appears and -1
     % when it evaps. this is finding the difference in a logical array!
     h_appears_ind = find(h_appear_evap_bool > 0); % finds the index when the hydrometor appears
-    
+
     if isempty(h_appears_ind)
         continue;
     end
-    
+
     h_evaps_ind = find(h_appear_evap_bool < 0); % hydrometeor dissapears index
 
     if isempty(h_evaps_ind) % get rid of hydrometeors which do no evaporate completely
-        continue; 
+        continue;
     else
-    
-    % isolate the hydrometeor properties for its lifetime: 
+
+    % isolate the hydrometeor properties for its lifetime:
 
     h_dT_tmp = dT_fbf(h_ii, h_appears_ind(1):h_evaps_ind(end)+1);
     h_perimeter_tmp = perimeter_fbf(h_ii, h_appears_ind(1):h_evaps_ind(end)+1);
     h_area_tmp = area_fbf(h_ii, h_appears_ind(1):h_evaps_ind(end)+1);
     h_rectArea_tmp = rectArea_fbf(h_ii, h_appears_ind(1):h_evaps_ind(end)+1);
     h_majorAxis_tmp = majorAxis_fbf(h_ii, h_appears_ind(1):h_evaps_ind(end)+1);
-    
+
     % isolate for positive values:
 
-    h_area_tmp_bool = h_area_tmp > 0; 
-    
+    h_area_tmp_bool = h_area_tmp > 0;
+
     % finds how many 'continuous' snowflakes there are: indices of contiguous '1s':
 
-    propstemp = regionprops(h_area_tmp_bool, 'PixelIdxList'); 
+    propstemp = regionprops(h_area_tmp_bool, 'PixelIdxList');
 
-    % grab properties of each snowflake over their 'life': 
+    % grab properties of each snowflake over their 'life':
 
     for jj = 1:numel(propstemp)
         idx = propstemp(jj).PixelIdxList;
@@ -72,17 +72,18 @@ for h_ii = 1:max_h_obs
 
         % filtering:
 
-        deltaTemp_range(end+1) = range(h_dT_tmp(idx));
+        % max - min is what range() computes; written out so the Statistics Toolbox isn't required
+        deltaTemp_range(end+1) = max(h_dT_tmp(idx)) - min(h_dT_tmp(idx));
         deltaTemp_residue_flags(end+1) = (deltaTemp_range(end) == 0); % flag snowflakes whose delta temp does not change over time
-        hArea_range(end+1) = range(h_area_tmp(idx));
+        hArea_range(end+1) = max(h_area_tmp(idx)) - min(h_area_tmp(idx));
         hArea_residue_flags(end+1) = (hArea_range(end) <= areaTol); % flag snowflakes whose area does not change over time
-                        
+
         % multiply the area by the temperature difference for that hydrometeor:
-    
+
         h_area_times_dT_pbp = h_area_tmp(idx) .* h_dT_tmp(idx);
-    
+
         % now integrate (sum over snowflake's life):
-    
+
         h_mass_pbp{end+1} = sum(k_dLv * h_area_times_dT_pbp); % total mass that each snoflake contains across its entire life cylce
 
     end
@@ -94,22 +95,22 @@ end
 
 h_perimeter = cell2mat(h_perimeter);
 h_rectArea=cell2mat(h_rectArea);
-h_majorAxis = cell2mat(h_majorAxis); 
+h_majorAxis = cell2mat(h_majorAxis);
 
 h_mass_pbp=cell2mat(h_mass_pbp); % hydrometeor mass
 h_max_area=cell2mat(h_max_area); % actual area
 h_delta_temp_max=cell2mat(h_delta_temp_max); % temperature diffrence between plate and water droplet using max intensity
-h_delta_temp_mean=cell2mat(h_delta_temp_mean); % temperature diffrence between plate and water droplet using mean intensity 
+h_delta_temp_mean=cell2mat(h_delta_temp_mean); % temperature diffrence between plate and water droplet using mean intensity
 
 % conversions and calculations using PBP data
 
-h_mass_pbp = h_mass_pbp / vid_fps; 
-h_dEff = ((4/pi) * h_max_area).^(1/2); % convert area to diameter of hydrometeor 
+h_mass_pbp = h_mass_pbp / vid_fps;
+h_dEff = ((4/pi) * h_max_area).^(1/2); % convert area to diameter of hydrometeor
 h_evap_time = cell2mat(h_delta_time) * (1 / vid_fps); % evaporation time
 h_vol_sph = (3/4) * h_max_area.^(3/2); % spherical volume
 h_rho_sph = h_mass_pbp ./ h_vol_sph; % density calculation: spherical assumption
 % h_energy_per_time = h_mass_pbp * l_constant ./ (h_max_area .* h_evap_time); % heat flux method: energy per unit area per time
-% h_height = h_evap_time .* h_delta_temp_mean; 
+% h_height = h_evap_time .* h_delta_temp_mean;
 h_rho_hfd = (hf_rho_coeff * h_mass_pbp) ./ (h_max_area .* h_evap_time .* h_delta_temp_mean);
 h_rho_hfd(~isfinite(h_rho_hfd)) = 0;
 h_vol_hfd = h_mass_pbp ./ h_rho_hfd; % volume of each snowflakes using mean heat flux method density
@@ -123,7 +124,7 @@ eqWaterDrop_area = ((9*pi)/16)^(1/3) * (h_mass_pbp ./ rho_water).^(2/3); % surfa
 complexity1 = h_rectArea ./ h_max_area; % complexity using boundingBox area (See CRST Morrison et al. 2023)
 % complexity2 = h_circleArea ./ h_max_area; % complexity using circle area ((pi*majorAxis^2)/4)
 % complexity3 = h_circlePerimeter ./ h_perimeter; % complexity using circle perimeter and perimeter of snowflake
-% complexity4 = h_ellipseArea ./ h_max_area; % complexity using ellipse area (PCA) 
+% complexity4 = h_ellipseArea ./ h_max_area; % complexity using ellipse area (PCA)
 
 sdi = h_max_area ./ eqWaterDrop_area ; % SDI (See CRST Morrison et al. 2023)
 sdi(~isfinite(sdi)) = 0;
@@ -131,7 +132,7 @@ sdi(~isfinite(sdi)) = 0;
 % shear strength calculation:
 
 shearStrength = sigma_ice .* sdi .* ((h_rho_hfd./rho_ice) .^ complexity1);
-shearStrength(~isfinite(shearStrength)) = 0; 
+shearStrength(~isfinite(shearStrength)) = 0;
 
 % SWE and snow calculations:
 

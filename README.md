@@ -26,11 +26,14 @@ repo/
 ├── functions/
 │   ├── append_gap_row_and_summary.m
 │   ├── build_avi_summary_table.m
+│   ├── build_tracks_by_id.m                  % one row per particle from the overlap tracker
 │   ├── fbf_method.m
+│   ├── get_colorbar_scale.m                  % degrees C per gray level from each video's color bar
 │   ├── get_deid_params.m                     % load parameters specific to DEID
 │   ├── get_physical_constants.m              % call physical constants and any unit conversions
 │   ├── get_sorted_videos.m
 │   ├── get_thresholds.m                      % call thresholds used for filtering and cleaning data
+│   ├── overlap_track_frame.m                 % overlap tracker (pixels inherit last frame's particle)
 │   ├── pbp_method.m
 │   ├── process_one_video.m
 │   ├── retime_pbp_filtered.m
@@ -88,9 +91,13 @@ Open `main/run_deid_processing.m` and set `working_dir` near the top:
 working_dir = 'path/to/avi/files';
 ```
 
-Output files are saved to the same directory as the input (`output_dir = working_dir`).
+Set `output_dir` the same way, or set the environment variables `DEID_WORKING_DIR` and `DEID_OUTPUT_DIR` before launching MATLAB to override both without editing the script (the output folder is created if missing).
 
-The script auto-detects the sensor from the path: the path must contain either `"snowflake3"` or `"snowflake4"`. You can also override `working_dir` without editing the script by setting the environment variable `DEID_WORKING_DIR` before launching MATLAB.
+The script auto-detects the sensor from the path: the path must contain either `"snowflake3"` or `"snowflake4"`.
+
+**Time zone.** Every timestamp comes from the `.avi` file's modified time (the end of the recording), read in the time zone MATLAB runs in. Live-season data (2026_2027 on) are UTC, so on CHPC start MATLAB with `TZ=UTC` for those videos; historical seasons were processed in Mountain local time.
+
+**Storms across day folders.** Every `.avi` in `working_dir` is one storm. To process a storm whose videos are spread over several day folders, make a folder of symlinks to all of them and point `DEID_WORKING_DIR` at it.
 
 Begin processing:
 
@@ -126,12 +133,14 @@ nohup bash main/run_deid_batch.sh &
 ### For each .avi file, the pipeline:
 
 1. Frame-by-frame processing
+    - Reads degrees C per gray level from the color bar burned into the video (`get_colorbar_scale.m`; fallback `display_span` / 255 in `get_physical_constants.m`)
     - Converts frames to grayscale
     - Identifies hydrometeors
     - Computes area–temperature products
     - Calculates SWE (FBF method)
+    - Removes residue: pixels on in >= `residue_frac` (0.9) of frames (Singh et al. 2021, App. B)
 2. Tracking and sorting
-    - Matches hydrometeors across frames
+    - Matches hydrometeors across frames: overlap tracker by default (`thresh.tracker = 'overlap'`), or the older centroid tracker (`sort_h_data_cells.m`)
     - Organizes data into consistent structures
 3. Particle-by-particle analysis
     - Tracks individual hydrometeors through time
@@ -147,7 +156,7 @@ nohup bash main/run_deid_batch.sh &
 
 ## 📊 Outputs
 
-All outputs are saved to the same directory as the input `.avi` files (`output_dir = working_dir`).
+All outputs are saved to `output_dir` (`DEID_OUTPUT_DIR`).
 
 The pipeline generates four files per storm:
 
@@ -159,6 +168,8 @@ The pipeline generates four files per storm:
 | `DEID_TS_10min_YYYY-MM-DD_HH-MM-SS.csv` | 10-minute time-averaged timetable |
 
 ## 🧪 Notes
+
+    - Processing functions and parameters are copied from autoTransfer (`UtahEFD/DEID_autoTransfer`), last synced 2026-12-09: overlap tracker, residue removal, color-bar scale, `evapTime_max` 30 s, `k_dLv` 0.0022, `hf_rho_coeff` 1.01e5. See autoTransfer's EQUATIONS.md for the equations and calibration. Seasons processed before this sync used the older code (centroid tracker, fixed 145/255 scale, `k_dLv` 0.003)
 
     - Input `.avi` files are stored on the University of Utah CHPC and are not included in this repository
     - Data and outputs can be made available upon request

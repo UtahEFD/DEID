@@ -21,7 +21,15 @@ if ~isempty(env_dir)
 else
     working_dir = '/uufs/chpc.utah.edu/common/home/snowflake3/DEID_files/2023_2024/Atwater/FEB/feb08_storm';
 end
-output_dir = '/uufs/chpc.utah.edu/common/home/snowflake3/DEID_files/stormData/feb0824_storm';
+env_out = getenv('DEID_OUTPUT_DIR');
+if ~isempty(env_out)
+    output_dir = env_out;
+else
+    output_dir = '/uufs/chpc.utah.edu/common/home/snowflake3/DEID_files/stormData/feb0824_storm';
+end
+if ~isfolder(output_dir)
+    mkdir(output_dir);
+end
 
 %% load parameter structures
 
@@ -72,7 +80,7 @@ parfor file_i = 1:length(file_names)
         thresh.SWEfactor_threshold, thresh.evapTime_min, thresh.evapTime_max, thresh.dT_min, ...
         phys.mPerPix, phys.m2PerPix2, phys.int_to_temp_conversion, ...
         deid.k_dLv, deid.hf_rho_coeff, phys.rho_water, phys.rho_ice, phys.sigma_ice, ...
-        phys.mmPerM);
+        phys.mmPerM, thresh);   % thresh = tracking/residue options (same as autoTransfer)
 
     pbp_table_cell{file_i} = pbp_table;
     pbp_table_filtered_cell{file_i} = pbp_table_filtered;
