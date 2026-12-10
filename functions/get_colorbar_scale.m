@@ -16,8 +16,12 @@ function [int_to_temp, cb] = get_colorbar_scale(frame_gray, fallback_int_to_temp
 % the range is TMAX_C = 145 C (only used for cb.Tmin, i.e. for the plate
 % temperature written to the output, not for dT).
 %
-% The drawn bar reads about 1% wider than the range IRBIS was set to, and
-% ranges are set in round numbers, so the span is rounded to the nearest 5 C.
+% The span measured this way reads about 2% short of the range IRBIS was set
+% to (127.6 C for 15-145 C, 157.0 C for -15-145 C, 78.5 C for an 80 C span),
+% so it is scaled by SPAN_BIAS (from the 15-145 C videos) and then rounded to
+% the nearest 5 C, since ranges are set in round numbers. Without the scaling,
+% rounding turned -15-145 C (2026-11-17) into -10-145 C. (Checked 2026-12-10
+% against the labels on the bar in videos of 2026-11-17, 11-19 and 12-04.)
 %
 % If the bar cannot be read (fewer than 3 evenly spaced ticks, too few gray
 % steps, or an implausible range), a warning is printed and the fallback is
@@ -29,6 +33,8 @@ function [int_to_temp, cb] = get_colorbar_scale(frame_gray, fallback_int_to_temp
 TICK_STEP_C = 20;
 TMAX_C = 145;
 SPAN_ROUND_C = 5;
+SPAN_BIAS = 130 / 127.6;  % true / measured span for the 15-145 C videos
+MIN_FIELD_SPAN_C = 100;   % field ranges are 130 and 160 C; narrower = display set wrong
 COL_BAR = 420;            % inside the bar, right of the labels
 COL_TICK = [388 426];     % one column in each set of tick marks
 
@@ -67,15 +73,22 @@ try
 
     span_measured = 255 * (TICK_STEP_C / rows_per_tick) / gray_per_row;
     if span_measured < 60 || span_measured > 300, error('implausible display range of %.0f C', span_measured); end
-    % IRBIS ranges are set in round numbers; the drawn bar reads ~1% wide
-    % (131.6 C for the 15-145 C range), so round to the nearest SPAN_ROUND_C
-    span = SPAN_ROUND_C * round(span_measured / SPAN_ROUND_C);
+    % measured span reads ~2% short; IRBIS ranges are set in round numbers
+    span = SPAN_ROUND_C * round(span_measured * SPAN_BIAS / SPAN_ROUND_C);
     int_to_temp = span / 255;
 
     cb.ok = true; cb.span = span; cb.span_measured = span_measured; cb.Tmin = TMAX_C - span;
     cb.gray_per_row = gray_per_row; cb.rows_per_tick = rows_per_tick; cb.ticks = ticks';
     cb.msg = sprintf('color bar: %.0f to %d C, %.4f C per gray level (measured span %.1f C; %d ticks, %.1f rows per %d C)', ...
         cb.Tmin, TMAX_C, int_to_temp, span_measured, numel(ticks), rows_per_tick, TICK_STEP_C);
+    if span < MIN_FIELD_SPAN_C
+        % e.g. 2026-12-04 atwater_26_27_001.avi: a ~15-35 C display with 5 C ticks,
+        % read as 65-145 C because ticks are assumed 20 C apart. The plate and
+        % warm droplets are clipped white, so the video can't give dT. Check the
+        % bar's labels and leave the video out if the display was set wrong.
+        cb.msg = [cb.msg sprintf(' -- WARNING: narrower than any field range (< %d C); check the labels on the bar', MIN_FIELD_SPAN_C)];
+        warning('get_colorbar_scale:narrow', '%s', cb.msg);
+    end
 catch err
     int_to_temp = fallback_int_to_temp;
     cb.msg = sprintf('could not read the color bar (%s); using %.4f C per gray level', err.message, fallback_int_to_temp);
