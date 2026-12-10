@@ -22,6 +22,14 @@ vid = VideoReader(full_filename);
 
 tmp = readFrame(vid);
 tmpg = im2gray(tmp);
+
+% find the Kapton tape: the plate temperature is read from the tape only, and
+% the analysis crop is the whole plate except the tape's rows. The rectangles
+% passed in are only the fallback (get_plate_geometry.m)
+geo = get_plate_geometry(VideoReader(full_filename), colorbar_image_indexes, final_crop_indexes);
+fprintf('%s: %s\n', filename, geo.msg);
+colorbar_image_indexes = geo.kapton_rect;   % fbf_method takes the plate temperature from this region
+final_crop_indexes = geo.crop_rect;
 frame_cropped_ref = imcrop(tmpg, final_crop_indexes);
 
 % degrees C per gray level, read from the color bar burned into this video
