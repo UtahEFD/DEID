@@ -25,6 +25,7 @@ function [dT_fbf, perimeter_fbf, area_fbf, rectArea_fbf, majorAxis_fbf, max_h_ob
                 row = numel(last_frame) + 1;
             end
             row_of(id) = row;
+            last_frame(row) = t;   % mark the row taken, so the next new particle in this frame gets another row (fix 2026-12-21)
         end
         last_frame(row_of(ids)) = t;
     end

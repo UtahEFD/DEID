@@ -169,7 +169,7 @@ The pipeline generates four files per storm:
 
 ## 🧪 Notes
 
-    - Processing functions and parameters are copied from autoTransfer (`UtahEFD/DEID_autoTransfer`), last synced 2026-12-10 (autoTransfer 761617a): overlap tracker, residue removal, color-bar scale (with the 130/127.6 span correction), `evapTime_max` 30 s, Kapton tape and analysis crop found per video (`get_plate_geometry.m`), `k_dLv` 0.0018, `hf_rho_coeff` 8e4 (interim). See autoTransfer's EQUATIONS.md for the equations and calibration. Seasons processed before this sync used the older code (centroid tracker, fixed 145/255 scale, `k_dLv` 0.003)
+    - Processing functions and parameters are copied from autoTransfer (`UtahEFD/DEID_autoTransfer`), last synced 2026-12-21 (`build_tracks_by_id.m` fix: particles appearing in the same frame no longer share a row and overwrite each other, which had kept PBP mass at about 1/3–2/3 of FBF; see autoTransfer's EQUATIONS.md) and 2026-12-10 (autoTransfer 761617a): overlap tracker, residue removal, color-bar scale (with the 130/127.6 span correction), `evapTime_max` 30 s, Kapton tape and analysis crop found per video (`get_plate_geometry.m`), `k_dLv` 0.0018, `hf_rho_coeff` 8e4 (interim). See autoTransfer's EQUATIONS.md for the equations and calibration. Seasons processed before this sync used the older code (centroid tracker, fixed 145/255 scale, `k_dLv` 0.003)
 
     - Input `.avi` files are stored on the University of Utah CHPC and are not included in this repository
     - Data and outputs can be made available upon request
